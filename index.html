@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expenses</title>
+<style>
+body{font-family:sans-serif;margin:0;background:#f4f6f8;color:#222}
+.wrap{max-width:480px;margin:auto;padding:12px}
+h2{margin:8px 0}
+.card{background:#fff;border-radius:10px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px #0002}
+input,select,button{width:100%;padding:10px;margin:4px 0;font-size:16px;box-sizing:border-box}
+button{background:#1a73e8;color:#fff;border:0;border-radius:6px}
+.nav{display:flex;justify-content:space-between;align-items:center}
+.nav button{width:auto;padding:6px 14px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;font-size:12px}
+.day{min-height:46px;background:#eef2f6;border-radius:4px;padding:2px;cursor:pointer}
+.day.sel{outline:2px solid #1a73e8}
+.day b{display:block;font-size:11px;color:#555}
+.amt{color:#c62828;font-size:11px}
+.row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eee}
+.row span:last-child{cursor:pointer;color:#c62828}
+.total{font-size:22px;font-weight:bold}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="card">
+<h2>Add expense</h2>
+<input id="amount" type="number" inputmode="decimal" placeholder="Amount (₹)">
+<select id="cat">
+<option>Food</option><option>Travel</option><option>Bills</option>
+<option>Shopping</option><option>Business</option><option>Other</option>
+</select>
+<input id="note" placeholder="Note (optional)">
+<input id="date" type="date">
+<button onclick="add()">Save</button>
+</div>
+
+<div class="card">
+<div class="nav">
+<button onclick="shift(-1)">&lt;</button>
+<h2 id="title"></h2>
+<button onclick="shift(1)">&gt;</button>
+</div>
+<div>Month total: <span class="total" id="mtotal"></span></div>
+<div class="grid" id="grid"></div>
+</div>
+
+<div class="card">
+<h2 id="dtitle"></h2>
+<div id="list"></div>
+</div>
+</div>
+
+<script>
+let data = JSON.parse(localStorage.getItem('exp') || '[]');
+let view = new Date(); view.setDate(1);
+let sel = iso(new Date());
+
+function iso(d){
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function save(){ localStorage.setItem('exp', JSON.stringify(data)); render(); }
+function add(){
+  const a = parseFloat(document.getElementById('amount').value);
+  if(!a || a <= 0){ alert('Enter an amount'); return; }
+  data.push({
+    id: Date.now(),
+    amount: a,
+    cat: document.getElementById('cat').value,
+    note: document.getElementById('note').value,
+    date: document.getElementById('date').value || iso(new Date())
+  });
+  document.getElementById('amount').value = '';
+  document.getElementById('note').value = '';
+  save();
+}
+function del(id){ data = data.filter(e => e.id !== id); save(); }
+function shift(n){ view.setMonth(view.getMonth()+n); render(); }
+function pick(d){ sel = d; render(); }
+
+function render(){
+  const y = view.getFullYear(), m = view.getMonth();
+  document.getElementById('title').textContent = view.toLocaleString('en-IN',{month:'long',year:'numeric'});
+  const prefix = y+'-'+String(m+1).padStart(2,'0');
+  const byDay = {};
+  let mt = 0;
+  data.filter(e => e.date.startsWith(prefix)).forEach(e => {
+    byDay[e.date] = (byDay[e.date]||0) + e.amount;
+    mt += e.amount;
+  });
+  document.getElementById('mtotal').textContent = '₹' + mt.toLocaleString('en-IN');
+
+  let html = ['S','M','T','W','T','F','S'].map(d => '<div>'+d+'</div>').join('');
+  const first = new Date(y, m, 1).getDay();
+  const days = new Date(y, m+1, 0).getDate();
+  for(let i=0;i<first;i++) html += '<div></div>';
+  for(let d=1; d<=days; d++){
+    const key = prefix+'-'+String(d).padStart(2,'0');
+    html += '<div class="day '+(key===sel?'sel':'')+'" onclick="pick(\''+key+'\')"><b>'+d+'</b>'
+      + (byDay[key] ? '<span class="amt">'+byDay[key]+'</span>' : '') + '</div>';
+  }
+  document.getElementById('grid').innerHTML = html;
+
+  const items = data.filter(e => e.date === sel);
+  const dt = items.reduce((s,e) => s+e.amount, 0);
+  document.getElementById('dtitle').textContent = sel + ' — ₹' + dt.toLocaleString('en-IN');
+  document.getElementById('list').innerHTML = items.length
+    ? items.map(e => '<div class="row"><span>'+e.cat+(e.note?' · '+e.note:'')+' — ₹'+e.amount+'</span><span onclick="del('+e.id+')">delete</span></div>').join('')
+    : '<div>No expenses this day.</div>';
+}
+
+document.getElementById('date').value = iso(new Date());
+render();
+</script>
+</body>
+</html>
